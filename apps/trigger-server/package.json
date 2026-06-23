@@ -1,0 +1,12 @@
+{
+  "name": "@flowforge/trigger-server",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "echo \"[trigger-server] scaffold — Express triggers implemented in Step 5\"",
+    "dev": "echo \"[trigger-server] scaffold — Express triggers implemented in Step 5\"",
+    "lint": "echo \"[trigger-server] lint configured in Step 5\"",
+    "typecheck": "echo \"[trigger-server] typecheck configured in Step 5\"",
+    "test": "echo \"[trigger-server] tests configured in Step 5\""
+  }
+}

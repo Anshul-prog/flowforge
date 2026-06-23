@@ -1,0 +1,40 @@
+{
+  "name": "flowforge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FlowForge — AI-native workflow automation platform",
+  "packageManager": "pnpm@10.32.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "clean": "turbo run clean",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
+    "db:generate": "pnpm --filter @flowforge/db generate",
+    "db:migrate": "pnpm --filter @flowforge/db migrate",
+    "db:seed": "pnpm --filter @flowforge/db seed",
+    "db:check": "pnpm --filter @flowforge/db check",
+    "db:studio": "pnpm --filter @flowforge/db studio",
+    "db:reset": "pnpm --filter @flowforge/db reset"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "prettier": "^3.3.2",
+    "rimraf": "^5.0.7",
+    "turbo": "^2.5.0",
+    "typescript": "5.4.5"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "prisma",
+      "esbuild"
+    ]
+  }
+}

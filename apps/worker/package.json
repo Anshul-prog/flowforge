@@ -1,0 +1,12 @@
+{
+  "name": "@flowforge/worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "echo \"[worker] scaffold — execution engine implemented in Step 4\"",
+    "dev": "echo \"[worker] scaffold — execution engine implemented in Step 4\"",
+    "lint": "echo \"[worker] lint configured in Step 4\"",
+    "typecheck": "echo \"[worker] typecheck configured in Step 4\"",
+    "test": "echo \"[worker] tests configured in Step 4\""
+  }
+}

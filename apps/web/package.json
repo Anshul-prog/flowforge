@@ -1,0 +1,12 @@
+{
+  "name": "@flowforge/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "echo \"[web] scaffold — React/Vite app implemented in Step 6\"",
+    "dev": "echo \"[web] scaffold — React/Vite app implemented in Step 6\"",
+    "lint": "echo \"[web] lint configured in Step 6\"",
+    "typecheck": "echo \"[web] typecheck configured in Step 6\"",
+    "test": "echo \"[web] tests configured in Step 6\""
+  }
+}

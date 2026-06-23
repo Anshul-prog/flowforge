@@ -1,0 +1,12 @@
+{
+  "name": "@flowforge/queue",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "echo \"[queue] scaffold — BullMQ job defs + producers in Step 4\"",
+    "dev": "echo \"[queue] scaffold — BullMQ job defs + producers in Step 4\"",
+    "lint": "echo \"[queue] lint configured in Step 4\"",
+    "typecheck": "echo \"[queue] typecheck configured in Step 4\"",
+    "test": "echo \"[queue] tests configured in Step 4\""
+  }
+}

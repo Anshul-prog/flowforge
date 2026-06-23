@@ -1,0 +1,48 @@
+{
+  "name": "@flowforge/db",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./crypto": {
+      "types": "./dist/crypto.d.ts",
+      "default": "./dist/crypto.js"
+    }
+  },
+  "scripts": {
+    "build": "dotenv -e ../../.env -- prisma generate && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest",
+    "lint": "echo \"(db) eslint configured in a later step\"",
+    "clean": "rimraf dist .turbo *.tsbuildinfo",
+    "generate": "dotenv -e ../../.env -- prisma generate",
+    "migrate": "dotenv -e ../../.env -- prisma migrate dev",
+    "migrate:deploy": "dotenv -e ../../.env -- prisma migrate deploy",
+    "reset": "dotenv -e ../../.env -- prisma migrate reset --force",
+    "seed": "dotenv -e ../../.env -- tsx src/seed.ts",
+    "check": "dotenv -e ../../.env -- tsx src/check-db.ts",
+    "studio": "dotenv -e ../../.env -- prisma studio"
+  },
+  "prisma": {
+    "seed": "dotenv -e ../../.env -- tsx src/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "bcryptjs": "^2.4.3",
+    "dotenv-cli": "^7.4.2",
+    "jest": "^29.7.0",
+    "prisma": "^5.22.0",
+    "rimraf": "^5.0.7",
+    "ts-jest": "^29.1.5",
+    "tsx": "^4.16.2",
+    "typescript": "5.4.5"
+  }
+}

@@ -1,0 +1,295 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─── Auth & Org ───────────────────────────────────────────────────────────────
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  passwordHash   String?
+  name           String
+  avatarUrl      String?
+  emailVerified  Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  memberships    OrgMember[]
+  ownedOrgs      Organization[]
+  sessions       Session[]
+  apiKeys        ApiKey[]
+  comments       WorkflowComment[]
+  createdWorkflows Workflow[] @relation("creator")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  refreshToken String   @unique
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  ipAddress    String?
+  userAgent    String?
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Organization {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  ownerId     String
+  plan        Plan      @default(FREE)
+  logoUrl     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  owner       User       @relation(fields: [ownerId], references: [id])
+  members     OrgMember[]
+  workflows   Workflow[]
+  credentials Credential[]
+  projects    Project[]
+  apiKeys     ApiKey[]
+  executions  Execution[]
+  auditLogs   AuditLog[]
+
+  @@index([slug])
+}
+
+enum Plan {
+  FREE
+  STARTER
+  PRO
+  BUSINESS
+  ENTERPRISE
+}
+
+model OrgMember {
+  id       String   @id @default(cuid())
+  orgId    String
+  userId   String
+  role     OrgRole  @default(VIEWER)
+  joinedAt DateTime @default(now())
+
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId])
+}
+
+enum OrgRole {
+  OWNER
+  ADMIN
+  BUILDER
+  VIEWER
+}
+
+model ApiKey {
+  id          String   @id @default(cuid())
+  orgId       String
+  userId      String
+  name        String
+  keyHash     String   @unique
+  keyPreview  String   // last 4 chars, shown in UI
+  scopes      String[] // ["workflows:read", "executions:write", etc.]
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id])
+}
+
+// ─── Workflows ────────────────────────────────────────────────────────────────
+
+model Project {
+  id        String   @id @default(cuid())
+  orgId     String
+  name      String
+  color     String   @default("#6366f1")
+  createdAt DateTime @default(now())
+
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  workflows Workflow[]
+}
+
+model Workflow {
+  id          String          @id @default(cuid())
+  orgId       String
+  projectId   String?
+  creatorId   String
+  name        String
+  description String?
+  isActive    Boolean         @default(false)
+  isPublished Boolean         @default(false)
+  tags        String[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  org         Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project     Project?        @relation(fields: [projectId], references: [id])
+  creator     User            @relation("creator", fields: [creatorId], references: [id])
+  versions    WorkflowVersion[] @relation("versions")
+  executions  Execution[]
+  triggers    WorkflowTrigger[]
+  comments    WorkflowComment[]
+  activeVersion WorkflowVersion? @relation("activeVersion", fields: [activeVersionId], references: [id])
+  activeVersionId String? @unique
+
+  @@index([orgId])
+  @@index([orgId, isActive])
+}
+
+model WorkflowVersion {
+  id          String   @id @default(cuid())
+  workflowId  String
+  version     Int
+  definition  Json     // Full DAG: { nodes: Node[], edges: Edge[], settings: {} }
+  changelog   String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  workflow    Workflow  @relation("versions", fields: [workflowId], references: [id], onDelete: Cascade)
+  activeFor   Workflow? @relation("activeVersion")
+
+  @@unique([workflowId, version])
+  @@index([workflowId])
+}
+
+model WorkflowTrigger {
+  id          String      @id @default(cuid())
+  workflowId  String
+  type        TriggerType
+  config      Json        // type-specific config (cron expr, webhook path, poll interval, etc.)
+  isActive    Boolean     @default(true)
+  webhookPath String?     @unique // /webhooks/{webhookPath}
+  lastFiredAt DateTime?
+  createdAt   DateTime    @default(now())
+
+  workflow    Workflow    @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+}
+
+enum TriggerType {
+  WEBHOOK
+  CRON
+  MANUAL
+  POLL
+  SUB_WORKFLOW
+}
+
+model WorkflowComment {
+  id         String   @id @default(cuid())
+  workflowId String
+  authorId   String
+  nodeId     String?  // null = workflow-level comment
+  content    String
+  resolved   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  author     User     @relation(fields: [authorId], references: [id])
+}
+
+// ─── Credentials ──────────────────────────────────────────────────────────────
+
+model Credential {
+  id          String   @id @default(cuid())
+  orgId       String
+  name        String
+  type        String   // "oauth2", "apiKey", "basicAuth", etc.
+  nodeType    String   // which node type this credential is for: "slack", "gmail", etc.
+  dataEnc     String   // AES-256-GCM encrypted JSON blob
+  oauthMeta   Json?    // { accessToken, refreshToken, expiresAt } — stored separately encrypted
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId])
+}
+
+// ─── Executions ───────────────────────────────────────────────────────────────
+
+model Execution {
+  id           String          @id @default(cuid())
+  orgId        String
+  workflowId   String
+  versionId    String
+  triggeredBy  TriggerType
+  status       ExecutionStatus @default(PENDING)
+  mode         ExecutionMode   @default(PRODUCTION)
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  durationMs   Int?
+  errorMessage String?
+  inputData    Json?
+  outputData   Json?
+  metadata     Json?           // { triggeredByUserId, triggeredByApiKey, etc. }
+  createdAt    DateTime        @default(now())
+
+  org          Organization  @relation(fields: [orgId], references: [id])
+  workflow     Workflow      @relation(fields: [workflowId], references: [id])
+  nodeRuns     NodeExecution[]
+
+  @@index([orgId, workflowId])
+  @@index([orgId, status])
+  @@index([orgId, createdAt(sort: Desc)])
+}
+
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  ERROR
+  CANCELLED
+  WAITING // human-in-the-loop pause
+}
+
+enum ExecutionMode {
+  PRODUCTION
+  TEST
+  MANUAL
+}
+
+model NodeExecution {
+  id          String   @id @default(cuid())
+  executionId String
+  nodeId      String   // matches node ID in workflow definition
+  nodeName    String
+  nodeType    String
+  status      ExecutionStatus
+  startedAt   DateTime
+  finishedAt  DateTime?
+  durationMs  Int?
+  inputData   Json?
+  outputData  Json?
+  errorMessage String?
+  retryCount  Int      @default(0)
+
+  execution   Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@index([executionId])
+}
+
+// ─── Audit & Analytics ────────────────────────────────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  orgId      String
+  actorId    String?  // null = system action
+  action     String   // "workflow.created", "credential.deleted", "member.invited", etc.
+  resourceId String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  org        Organization @relation(fields: [orgId], references: [id])
+
+  @@index([orgId, createdAt(sort: Desc)])
+}

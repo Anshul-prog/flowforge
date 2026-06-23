@@ -1,0 +1,12 @@
+{
+  "name": "@flowforge/ui",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "echo \"[ui] scaffold — shared React component library in Step 6\"",
+    "dev": "echo \"[ui] scaffold — shared React component library in Step 6\"",
+    "lint": "echo \"[ui] lint configured in Step 6\"",
+    "typecheck": "echo \"[ui] typecheck configured in Step 6\"",
+    "test": "echo \"[ui] tests configured in Step 6\""
+  }
+}
