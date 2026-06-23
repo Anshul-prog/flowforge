@@ -3,10 +3,30 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "echo \"[trigger-server] scaffold — Express triggers implemented in Step 5\"",
-    "dev": "echo \"[trigger-server] scaffold — Express triggers implemented in Step 5\"",
-    "lint": "echo \"[trigger-server] lint configured in Step 5\"",
-    "typecheck": "echo \"[trigger-server] typecheck configured in Step 5\"",
-    "test": "echo \"[trigger-server] tests configured in Step 5\""
+    "build": "tsc -p tsconfig.json",
+    "dev": "dotenv -e ../../.env -- tsx watch src/index.ts",
+    "start": "dotenv -e ../../.env -- tsx src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo \"(trigger-server) eslint configured in a later step\"",
+    "test": "echo \"(trigger-server) no unit tests yet\"",
+    "clean": "rimraf dist .turbo"
+  },
+  "dependencies": {
+    "@flowforge/db": "workspace:*",
+    "@flowforge/queue": "workspace:*",
+    "@flowforge/types": "workspace:*",
+    "express": "^4.19.2",
+    "ioredis": "^5.11.1",
+    "node-cron": "^3.0.3",
+    "pino": "^9.4.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node-cron": "^3.0.11",
+    "dotenv-cli": "^7.4.2",
+    "pino-pretty": "^11.2.2",
+    "rimraf": "^5.0.7",
+    "tsx": "^4.16.2",
+    "typescript": "5.4.5"
   }
 }

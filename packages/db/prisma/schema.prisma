@@ -131,6 +131,7 @@ model Workflow {
   tags        String[]
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
+  deletedAt   DateTime?       // soft delete
 
   org         Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
   project     Project?        @relation(fields: [projectId], references: [id])

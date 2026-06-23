@@ -2,11 +2,39 @@
   "name": "@flowforge/web",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "build": "echo \"[web] scaffold — React/Vite app implemented in Step 6\"",
-    "dev": "echo \"[web] scaffold — React/Vite app implemented in Step 6\"",
-    "lint": "echo \"[web] lint configured in Step 6\"",
-    "typecheck": "echo \"[web] typecheck configured in Step 6\"",
-    "test": "echo \"[web] tests configured in Step 6\""
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit",
+    "build:bundle": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo \"(web) eslint configured in a later step\"",
+    "test": "echo \"(web) no unit tests yet\"",
+    "clean": "rimraf dist .turbo"
+  },
+  "dependencies": {
+    "@flowforge/types": "workspace:*",
+    "@tanstack/react-query": "^5.51.11",
+    "@xyflow/react": "^12.3.5",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.408.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.0",
+    "socket.io-client": "^4.7.5",
+    "tailwind-merge": "^2.4.0",
+    "zustand": "^4.5.4"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "autoprefixer": "^10.4.19",
+    "postcss": "^8.4.40",
+    "rimraf": "^5.0.7",
+    "tailwindcss": "^3.4.7",
+    "typescript": "5.4.5",
+    "vite": "^5.3.5"
   }
 }

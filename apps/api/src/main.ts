@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { IoAdapter } from '@nestjs/platform-socket.io';
 import { Logger } from 'nestjs-pino';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -16,6 +17,7 @@ async function bootstrap(): Promise<void> {
   app.use(cookieParser());
   app.setGlobalPrefix('api/v1');
   app.enableCors({ origin: env.FRONTEND_URL, credentials: true });
+  app.useWebSocketAdapter(new IoAdapter(app));
   app.enableShutdownHooks();
 
   await app.listen(env.API_PORT);

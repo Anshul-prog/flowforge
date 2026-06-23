@@ -2,11 +2,27 @@
   "name": "@flowforge/node-sdk",
   "version": "0.1.0",
   "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
-    "build": "echo \"[node-sdk] scaffold — node implementations + registry in Step 4\"",
-    "dev": "echo \"[node-sdk] scaffold — node implementations + registry in Step 4\"",
-    "lint": "echo \"[node-sdk] lint configured in Step 4\"",
-    "typecheck": "echo \"[node-sdk] typecheck configured in Step 4\"",
-    "test": "echo \"[node-sdk] tests configured in Step 4\""
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo \"(node-sdk) eslint configured in a later step\"",
+    "test": "echo \"(node-sdk) no unit tests yet\"",
+    "clean": "rimraf dist .turbo"
+  },
+  "dependencies": {
+    "@flowforge/types": "workspace:*",
+    "openai": "^4.56.0"
+  },
+  "devDependencies": {
+    "rimraf": "^5.0.7",
+    "typescript": "5.4.5"
   }
 }

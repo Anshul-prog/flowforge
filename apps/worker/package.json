@@ -3,10 +3,29 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "echo \"[worker] scaffold — execution engine implemented in Step 4\"",
-    "dev": "echo \"[worker] scaffold — execution engine implemented in Step 4\"",
-    "lint": "echo \"[worker] lint configured in Step 4\"",
-    "typecheck": "echo \"[worker] typecheck configured in Step 4\"",
-    "test": "echo \"[worker] tests configured in Step 4\""
+    "build": "tsc -p tsconfig.json",
+    "dev": "dotenv -e ../../.env -- tsx watch src/index.ts",
+    "start": "dotenv -e ../../.env -- tsx src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "enqueue-test": "dotenv -e ../../.env -- tsx src/enqueue-test.ts",
+    "lint": "echo \"(worker) eslint configured in a later step\"",
+    "test": "echo \"(worker) no unit tests yet\"",
+    "clean": "rimraf dist .turbo"
+  },
+  "dependencies": {
+    "@flowforge/db": "workspace:*",
+    "@flowforge/node-sdk": "workspace:*",
+    "@flowforge/queue": "workspace:*",
+    "@flowforge/types": "workspace:*",
+    "bullmq": "^5.12.0",
+    "ioredis": "^5.4.1",
+    "pino": "^9.4.0"
+  },
+  "devDependencies": {
+    "dotenv-cli": "^7.4.2",
+    "pino-pretty": "^11.2.2",
+    "rimraf": "^5.0.7",
+    "tsx": "^4.16.2",
+    "typescript": "5.4.5"
   }
 }
