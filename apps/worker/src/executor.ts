@@ -1,5 +1,5 @@
 import { decryptJson, Prisma, prisma } from '@flowforge/db';
-import { getNode } from '@flowforge/node-sdk';
+import { delayMsFromConfig, getNode } from '@flowforge/node-sdk';
 import type {
   ExecutionUpdateEvent,
   FlowEdge,
@@ -14,6 +14,16 @@ import { logger } from './logger';
 const DEFAULT_NODE_TIMEOUT_MS = 30_000;
 const MAX_NODE_TIMEOUT_MS = 300_000;
 
+/** Serialized DAG frontier, persisted to Redis when an execution pauses on a delay node. */
+export interface Checkpoint {
+  outputs: Record<string, NodeOutput>;
+  pending: Record<string, number>;
+  inputs: Record<string, NodeDataItem[]>;
+  skipped: string[];
+  ready: string[];
+  resolvedDelays: string[];
+}
+
 interface ExecuteParams {
   executionId: string;
   workflowId: string;
@@ -21,23 +31,22 @@ interface ExecuteParams {
   definition: WorkflowDefinition;
   inputData: Record<string, unknown>;
   publish: (event: ExecutionUpdateEvent) => void;
+  checkpoint?: Checkpoint;
 }
 
-interface ExecuteResult {
-  outputData: Record<string, unknown>;
-  nodeRunCount: number;
-}
+export type ExecuteResult =
+  | { status: 'completed'; outputData: Record<string, unknown>; nodeRunCount: number }
+  | { status: 'paused'; delayMs: number; checkpoint: Checkpoint; nodeRunCount: number };
 
 /**
- * Runs a workflow DAG: Kahn's-algorithm topological scheduling, executing each
- * "wave" of ready nodes in parallel. A node runs once all its upstream nodes
- * complete; its output is routed to downstream nodes by output port
- * (sourceHandle), so IF branches and dead branches are honored. Every node run
- * is persisted as a NodeExecution and streamed via the `publish` callback.
- * A node failure aborts the whole execution.
+ * Runs a workflow DAG with Kahn's-algorithm wave scheduling (parallel per wave).
+ * When a `delay` node becomes ready, the run pauses: its downstream is NOT
+ * propagated, the frontier is serialized into a {@link Checkpoint}, and the
+ * caller schedules a BullMQ delayed job. On resume the same function is called
+ * with the checkpoint; the delay nodes are then treated as resolved pass-throughs.
  */
 export async function executeWorkflow(params: ExecuteParams): Promise<ExecuteResult> {
-  const { executionId, workflowId, orgId, definition, inputData, publish } = params;
+  const { executionId, workflowId, orgId, definition, inputData, publish, checkpoint } = params;
   const { nodes, edges } = definition;
   const nodeById = new Map<string, FlowNode>(nodes.map((n) => [n.id, n]));
 
@@ -49,47 +58,79 @@ export async function executeWorkflow(params: ExecuteParams): Promise<ExecuteRes
     list.push(edge);
     outgoing.set(edge.source, list);
   }
-  const pending = new Map(indegree);
   const rootSet = new Set(nodes.filter((n) => (indegree.get(n.id) ?? 0) === 0).map((n) => n.id));
 
-  const inputs = new Map<string, NodeDataItem[]>();
   const outputs = new Map<string, NodeOutput>();
+  const inputs = new Map<string, NodeDataItem[]>();
   const skipped = new Set<string>();
+  const resolvedDelays = new Set<string>();
+  let pending: Map<string, number>;
+  let ready: string[];
   let nodeRunCount = 0;
 
-  let ready = [...rootSet];
-  for (const id of ready) {
-    inputs.set(id, [{ json: inputData }]);
+  if (checkpoint) {
+    for (const [k, v] of Object.entries(checkpoint.outputs)) outputs.set(k, v);
+    for (const [k, v] of Object.entries(checkpoint.inputs)) inputs.set(k, v);
+    for (const s of checkpoint.skipped) skipped.add(s);
+    for (const d of checkpoint.resolvedDelays) resolvedDelays.add(d);
+    pending = new Map(Object.entries(checkpoint.pending));
+    ready = [...checkpoint.ready];
+  } else {
+    pending = new Map(indegree);
+    ready = [...rootSet];
+    for (const id of ready) inputs.set(id, [{ json: inputData }]);
+    if (nodes.length > 0 && ready.length === 0) {
+      throw new Error('Workflow has no entry node (the graph may contain a cycle).');
+    }
   }
-  if (nodes.length > 0 && ready.length === 0) {
-    throw new Error('Workflow has no entry node (the graph may contain a cycle).');
-  }
+
+  const heldDelays: { id: string; delayMs: number }[] = [];
 
   while (ready.length > 0) {
     const wave = ready;
     ready = [];
+    const runnable: string[] = [];
+    for (const id of wave) {
+      const node = nodeById.get(id);
+      if (node?.type === 'delay' && !resolvedDelays.has(id)) {
+        const delayMs = delayMsFromConfig((node.data.config as Record<string, unknown> | undefined) ?? {});
+        if (delayMs > 0) {
+          heldDelays.push({ id, delayMs });
+          publish({ executionId, status: 'RUNNING', nodeId: id, nodeStatus: 'WAITING', timestamp: new Date().toISOString() });
+          continue; // do not run or propagate — resumes after the delayed job fires
+        }
+      }
+      runnable.push(id);
+    }
     await Promise.all(
-      wave.map(async (id) => {
+      runnable.map(async (id) => {
         if (await runNode(id)) {
           nodeRunCount += 1;
         }
       }),
     );
-    for (const id of wave) {
-      const output = outputs.get(id);
-      for (const edge of outgoing.get(id) ?? []) {
-        const port = edge.sourceHandle ?? 'main';
-        const items = output?.[port] ?? [];
-        const targetInput = inputs.get(edge.target) ?? [];
-        targetInput.push(...items);
-        inputs.set(edge.target, targetInput);
-        const remaining = (pending.get(edge.target) ?? 0) - 1;
-        pending.set(edge.target, remaining);
-        if (remaining === 0) {
-          ready.push(edge.target);
-        }
-      }
+    for (const id of runnable) {
+      propagate(id);
     }
+  }
+
+  if (heldDelays.length > 0) {
+    for (const { id } of heldDelays) {
+      resolvedDelays.add(id);
+    }
+    return {
+      status: 'paused',
+      delayMs: Math.max(...heldDelays.map((d) => d.delayMs)),
+      nodeRunCount,
+      checkpoint: {
+        outputs: Object.fromEntries(outputs),
+        pending: Object.fromEntries(pending),
+        inputs: Object.fromEntries(inputs),
+        skipped: [...skipped],
+        ready: heldDelays.map((d) => d.id),
+        resolvedDelays: [...resolvedDelays],
+      },
+    };
   }
 
   const outputData: Record<string, unknown> = {};
@@ -99,7 +140,23 @@ export async function executeWorkflow(params: ExecuteParams): Promise<ExecuteRes
       outputData[node.id] = outputs.get(node.id)?.main ?? [];
     }
   }
-  return { outputData, nodeRunCount };
+  return { status: 'completed', outputData, nodeRunCount };
+
+  function propagate(id: string): void {
+    const output = outputs.get(id);
+    for (const edge of outgoing.get(id) ?? []) {
+      const port = edge.sourceHandle ?? 'main';
+      const items = output?.[port] ?? [];
+      const targetInput = inputs.get(edge.target) ?? [];
+      targetInput.push(...items);
+      inputs.set(edge.target, targetInput);
+      const remaining = (pending.get(edge.target) ?? 0) - 1;
+      pending.set(edge.target, remaining);
+      if (remaining === 0) {
+        ready.push(edge.target);
+      }
+    }
+  }
 
   async function runNode(id: string): Promise<boolean> {
     const node = nodeById.get(id);
@@ -107,9 +164,7 @@ export async function executeWorkflow(params: ExecuteParams): Promise<ExecuteRes
       return false;
     }
     const nodeInput = inputs.get(id) ?? [];
-    const isRoot = rootSet.has(id);
-    if (!isRoot && nodeInput.length === 0) {
-      // Dead branch (e.g. the untaken side of an IF) — skip without running.
+    if (!rootSet.has(id) && nodeInput.length === 0) {
       skipped.add(id);
       outputs.set(id, { main: [] });
       return false;
@@ -117,13 +172,7 @@ export async function executeWorkflow(params: ExecuteParams): Promise<ExecuteRes
 
     const nodeName = (node.data.label as string | undefined) ?? node.type;
     const startedAt = new Date();
-    publish({
-      executionId,
-      status: 'RUNNING',
-      nodeId: id,
-      nodeStatus: 'RUNNING',
-      timestamp: startedAt.toISOString(),
-    });
+    publish({ executionId, status: 'RUNNING', nodeId: id, nodeStatus: 'RUNNING', timestamp: startedAt.toISOString() });
 
     const nodeDef = getNode(node.type);
     if (!nodeDef) {
@@ -233,7 +282,6 @@ function clampTimeout(ms: number): number {
   return Math.min(ms, MAX_NODE_TIMEOUT_MS);
 }
 
-/** Races a node's execution against a timeout, aborting via the AbortSignal it receives. */
 function runWithTimeout<T>(fn: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;

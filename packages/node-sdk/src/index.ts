@@ -4,3 +4,5 @@
  */
 export * from './registry';
 export { allNodes } from './nodes';
+export { delayMsFromConfig } from './nodes/delay';
+export * from './lib/vector-store';

@@ -74,6 +74,26 @@ export class TokensService {
   async revokeSession(sid: string): Promise<void> {
     await this.prisma.session.deleteMany({ where: { id: sid } });
   }
+
+  /** Short-lived (1h) password-reset token, distinct from auth tokens via `purpose`. */
+  signPasswordResetToken(userId: string): Promise<string> {
+    return this.jwt.signAsync({ sub: userId, purpose: 'pwreset' }, {
+      secret: env.JWT_ACCESS_SECRET,
+      expiresIn: '1h',
+    });
+  }
+
+  /** Returns the userId for a valid reset token, or null. */
+  async verifyPasswordResetToken(token: string): Promise<string | null> {
+    try {
+      const payload = await this.jwt.verifyAsync<{ sub: string; purpose?: string }>(token, {
+        secret: env.JWT_ACCESS_SECRET,
+      });
+      return payload.purpose === 'pwreset' ? payload.sub : null;
+    } catch {
+      return null;
+    }
+  }
 }
 
 function hashToken(token: string): string {

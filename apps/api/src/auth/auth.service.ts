@@ -9,7 +9,9 @@ import type { User } from '@flowforge/db';
 import { ApiErrorCode } from '@flowforge/types';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
 import { slugify } from '../common/slug';
+import { env } from '../config/env';
 import { type AccessTokenPayload, TokensService } from './tokens.service';
 import type { LoginDto, RegisterDto } from './auth.dto';
 
@@ -46,6 +48,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tokens: TokensService,
+    private readonly mail: MailService,
   ) {}
 
   /** Creates a user, their first organization, and an OWNER membership, then issues tokens. */
@@ -137,6 +140,34 @@ export class AuthService {
     if (payload) {
       await this.tokens.revokeSession(payload.sid);
     }
+  }
+
+  /** Sends a reset link if the email exists; always resolves (no account enumeration). */
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (user) {
+      const token = await this.tokens.signPasswordResetToken(user.id);
+      const link = `${env.FRONTEND_URL}/auth/reset-password?token=${encodeURIComponent(token)}`;
+      await this.mail.send(
+        user.email,
+        'Reset your FlowForge password',
+        `<p>Reset your password using the link below (valid for 1 hour):</p><p><a href="${link}">${link}</a></p>`,
+      );
+    }
+  }
+
+  /** Verifies the reset token, sets the new password, and revokes existing sessions. */
+  async resetPassword(token: string, password: string): Promise<void> {
+    const userId = await this.tokens.verifyPasswordResetToken(token);
+    if (!userId) {
+      throw new UnauthorizedException({
+        code: ApiErrorCode.UNAUTHENTICATED,
+        message: 'Invalid or expired reset token.',
+      });
+    }
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+    await this.prisma.session.deleteMany({ where: { userId } });
   }
 
   private async issueAuth(user: User, org: ActiveOrg, ctx: RequestContext): Promise<AuthResult> {

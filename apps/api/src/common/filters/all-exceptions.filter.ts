@@ -25,18 +25,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
+    const requestId = http.getRequest<{ id?: string | number }>().id;
     const mapped = this.mapException(exception);
 
     if (mapped.status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-      this.logger.error({ err: exception }, 'Unhandled exception');
+      this.logger.error({ err: exception, requestId }, 'Unhandled exception');
     } else {
-      this.logger.warn({ code: mapped.code, status: mapped.status }, mapped.message);
+      this.logger.warn({ code: mapped.code, status: mapped.status, requestId }, mapped.message);
     }
 
     response.status(mapped.status).json({
       success: false,
-      error: { code: mapped.code, message: mapped.message, details: mapped.details },
+      error: { code: mapped.code, message: mapped.message, details: mapped.details, requestId },
     });
   }
 

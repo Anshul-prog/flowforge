@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@flowforge/types": "workspace:*",
+    "@qdrant/js-client-rest": "^1.11.0",
     "openai": "^4.56.0"
   },
   "devDependencies": {

@@ -1,13 +1,24 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
-import { LoginSchema, RegisterSchema, type LoginDto, type RegisterDto } from './auth.dto';
+import {
+  ForgotPasswordSchema,
+  LoginSchema,
+  RegisterSchema,
+  ResetPasswordSchema,
+  type ForgotPasswordDto,
+  type LoginDto,
+  type RegisterDto,
+  type ResetPasswordDto,
+} from './auth.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser, type AuthUser } from '../common/decorators/current-user.decorator';
 import { clearRefreshCookie, REFRESH_COOKIE, setRefreshCookie } from './cookies';
 
+@Throttle({ default: { limit: 100, ttl: 60_000 } })
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -55,6 +66,22 @@ export class AuthController {
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.auth.logout(req.cookies?.[REFRESH_COOKIE]);
     clearRefreshCookie(res);
+    return { ok: true };
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('forgot-password')
+  async forgotPassword(@Body(new ZodValidationPipe(ForgotPasswordSchema)) dto: ForgotPasswordDto) {
+    await this.auth.forgotPassword(dto.email);
+    return { ok: true };
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('reset-password')
+  async resetPassword(@Body(new ZodValidationPipe(ResetPasswordSchema)) dto: ResetPasswordDto) {
+    await this.auth.resetPassword(dto.token, dto.password);
     return { ok: true };
   }
 

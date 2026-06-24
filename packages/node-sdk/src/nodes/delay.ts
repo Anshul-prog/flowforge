@@ -1,13 +1,16 @@
 import type { NodeDefinition } from '@flowforge/types';
 
-// In-process delays are capped; longer pauses should be implemented via BullMQ
-// delayed-job continuation (a future enhancement to the executor).
-const MAX_INPROCESS_MS = 60_000;
-
+/**
+ * Pauses the workflow for a set duration.
+ *
+ * The actual wait is handled by the worker's executor, which checkpoints state
+ * and schedules a BullMQ *delayed job* (so long pauses don't tie up a worker).
+ * This `execute` is only a pass-through fallback and does not itself wait.
+ */
 export const delay: NodeDefinition = {
   type: 'delay',
   displayName: 'Delay',
-  description: 'Pauses the workflow for a set duration.',
+  description: 'Pauses the workflow for a set duration (resumed via a BullMQ delayed job).',
   icon: 'timer',
   color: '#64748b',
   category: 'flow',
@@ -28,12 +31,13 @@ export const delay: NodeDefinition = {
       ],
     },
   ],
-  execute: async (ctx) => {
-    const amount = Math.max(Number(ctx.config.amount ?? 1), 0);
-    const unit = String(ctx.config.unit ?? 'seconds');
-    const multiplier = unit === 'hours' ? 3_600_000 : unit === 'minutes' ? 60_000 : 1_000;
-    const ms = Math.min(amount * multiplier, MAX_INPROCESS_MS);
-    await new Promise<void>((resolve) => setTimeout(resolve, ms));
-    return { main: ctx.input.length ? ctx.input : [{ json: {} }] };
-  },
+  execute: async (ctx) => ({ main: ctx.input.length ? ctx.input : [{ json: {} }] }),
 };
+
+/** Computes the delay duration in milliseconds from a delay node's config. */
+export function delayMsFromConfig(config: Record<string, unknown>): number {
+  const amount = Math.max(Number(config.amount ?? 0), 0);
+  const unit = String(config.unit ?? 'seconds');
+  const multiplier = unit === 'hours' ? 3_600_000 : unit === 'minutes' ? 60_000 : 1_000;
+  return Math.round(amount * multiplier);
+}
