@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { api, type ActiveOrg, type AuthResponse, type SessionUser } from '../lib/api';
+import { registerAuthHandlers } from '../lib/authBridge';
 
 interface AuthState {
   user: SessionUser | null;
@@ -10,6 +11,8 @@ interface AuthState {
   register: (input: { name: string; email: string; password: string; orgName: string }) => Promise<void>;
   logout: () => Promise<void>;
   setSession: (data: AuthResponse) => void;
+  setToken: (token: string) => void;
+  clearSession: () => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -31,7 +34,15 @@ export const useAuthStore = create<AuthState>()(
         set({ user: null, org: null, token: null });
       },
       setSession: (data) => set({ user: data.user, org: data.org, token: data.accessToken }),
+      setToken: (token) => set({ token }),
+      clearSession: () => set({ user: null, org: null, token: null }),
     }),
     { name: 'flowforge-auth' },
   ),
 );
+
+// Let the API layer push refreshed tokens / clear the session on auth failure.
+registerAuthHandlers({
+  setToken: (token) => useAuthStore.getState().setToken(token),
+  clear: () => useAuthStore.getState().clearSession(),
+});

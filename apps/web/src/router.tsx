@@ -1,13 +1,13 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { LoginPage } from './pages/LoginPage';
-import { RegisterPage } from './pages/RegisterPage';
+import { AppLayout } from './components/layout/AppLayout';
+import { LoginPage } from './pages/auth/LoginPage';
+import { RegisterPage } from './pages/auth/RegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { WorkflowsPage } from './pages/WorkflowsPage';
-import { WorkflowNewPage } from './pages/WorkflowNewPage';
+import { WorkflowListPage } from './pages/WorkflowListPage';
 import { WorkflowEditPage } from './pages/WorkflowEditPage';
-import { WorkflowExecutionsPage } from './pages/WorkflowExecutionsPage';
 import { ExecutionsPage } from './pages/ExecutionsPage';
+import { ExecutionDetailPage } from './pages/ExecutionDetailPage';
 import { CredentialsPage } from './pages/CredentialsPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -18,14 +18,20 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
-      { path: '/dashboard', element: <DashboardPage /> },
-      { path: '/workflows', element: <WorkflowsPage /> },
-      { path: '/workflows/new', element: <WorkflowNewPage /> },
+      // Full-screen canvas — no sidebar.
       { path: '/workflows/:id/edit', element: <WorkflowEditPage /> },
-      { path: '/workflows/:id/executions', element: <WorkflowExecutionsPage /> },
-      { path: '/executions', element: <ExecutionsPage /> },
-      { path: '/credentials', element: <CredentialsPage /> },
-      { path: '/settings', element: <SettingsPage /> },
+      // Everything else lives inside the app shell.
+      {
+        element: <AppLayout />,
+        children: [
+          { path: '/dashboard', element: <DashboardPage /> },
+          { path: '/workflows', element: <WorkflowListPage /> },
+          { path: '/executions', element: <ExecutionsPage /> },
+          { path: '/executions/:id', element: <ExecutionDetailPage /> },
+          { path: '/credentials', element: <CredentialsPage /> },
+          { path: '/settings', element: <SettingsPage /> },
+        ],
+      },
     ],
   },
   { path: '*', element: <Navigate to="/dashboard" replace /> },
