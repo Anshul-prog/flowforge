@@ -1,133 +1,331 @@
 import {
+  AlignLeft,
+  ArrowUpDown,
+  Bot,
   Box,
+  Calculator,
+  CheckCircle2,
+  CircleDot,
   Clock,
+  Cloud,
   Code2,
-  Globe,
+  CreditCard,
+  Database,
+  FileSearch,
+  FileText,
+  Filter,
+  FolderSearch,
   GitBranch,
+  GitFork,
   GitMerge,
+  GitPullRequest,
+  Globe,
+  HardDrive,
+  Hourglass,
+  Layers,
+  LayoutGrid,
   Mail,
+  MailOpen,
+  MessageCircle,
   MessageSquare,
+  Octagon,
   Pencil,
+  PenTool,
   Play,
+  PlayCircle,
+  Repeat,
+  Send,
+  ShoppingBag,
   Sparkles,
+  Table,
+  Tag,
+  Terminal,
   Timer,
+  Users,
+  Wand2,
   Webhook,
   Zap,
   type LucideIcon,
+  AlertTriangle,
 } from 'lucide-react';
 import type { NodeCategory } from '@flowforge/types';
 
-/**
- * Visual buckets for the canvas / node picker. The exported design groups the
- * backend's eight node categories into five colored buckets:
- *   Triggers (purple) · Actions (blue) · Logic (amber) · Code (green) · AI (indigo)
- */
-export type NodeBucket = 'trigger' | 'action' | 'logic' | 'code' | 'ai';
+// ── Category colors for canvas node borders ─────────────────────────────────
+export const CATEGORY_COLORS: Record<string, string> = {
+  trigger:       '#3B82F6',
+  action:        '#22C55E',
+  logic:         '#F59E0B',
+  transform:     '#EC4899',
+  code:          '#A855F7',
+  ai:            '#6366F1',
+  communication: '#22C55E',
+  data:          '#14B8A6',
+  flow:          '#F59E0B',
+};
 
-export interface BucketStyle {
+// ── Picker groups (9 categories for the sidebar) ────────────────────────────
+export type PickerGroup =
+  | 'triggers'
+  | 'communication'
+  | 'data-storage'
+  | 'productivity'
+  | 'crm-sales'
+  | 'logic-flow'
+  | 'data-transform'
+  | 'code'
+  | 'ai';
+
+export interface PickerGroupStyle {
   label: string;
-  /** Border / accent color. */
   color: string;
-  /** Icon foreground color (usually = color, lighter for AI). */
-  iconColor: string;
-  /** Translucent icon background. */
   iconBg: string;
 }
 
-export const BUCKET_STYLES: Record<NodeBucket, BucketStyle> = {
-  trigger: { label: 'Triggers', color: '#A855F7', iconColor: '#A855F7', iconBg: 'rgba(168,85,247,0.15)' },
-  action: { label: 'Actions', color: '#3B82F6', iconColor: '#3B82F6', iconBg: 'rgba(59,130,246,0.15)' },
-  logic: { label: 'Logic', color: '#F59E0B', iconColor: '#F59E0B', iconBg: 'rgba(245,158,11,0.15)' },
-  code: { label: 'Code', color: '#22C55E', iconColor: '#22C55E', iconBg: 'rgba(34,197,94,0.15)' },
-  ai: { label: 'AI', color: '#6366F1', iconColor: '#a5b4fc', iconBg: 'rgba(99,102,241,0.15)' },
+export const PICKER_GROUPS: Record<PickerGroup, PickerGroupStyle> = {
+  'triggers':       { label: 'Triggers',       color: '#3B82F6', iconBg: 'rgba(59,130,246,0.15)' },
+  'communication':  { label: 'Communication',  color: '#22C55E', iconBg: 'rgba(34,197,94,0.15)' },
+  'data-storage':   { label: 'Data & Storage',  color: '#14B8A6', iconBg: 'rgba(20,184,166,0.15)' },
+  'productivity':   { label: 'Productivity',   color: '#3B82F6', iconBg: 'rgba(59,130,246,0.15)' },
+  'crm-sales':      { label: 'CRM & Sales',    color: '#EC4899', iconBg: 'rgba(236,72,153,0.15)' },
+  'logic-flow':     { label: 'Logic & Flow',   color: '#F59E0B', iconBg: 'rgba(245,158,11,0.15)' },
+  'data-transform': { label: 'Data Transform', color: '#EC4899', iconBg: 'rgba(236,72,153,0.15)' },
+  'code':           { label: 'Code',           color: '#A855F7', iconBg: 'rgba(168,85,247,0.15)' },
+  'ai':             { label: 'AI',             color: '#6366F1', iconBg: 'rgba(99,102,241,0.15)' },
 };
 
-export const BUCKET_ORDER: NodeBucket[] = ['trigger', 'action', 'logic', 'code', 'ai'];
+export const PICKER_GROUP_ORDER: PickerGroup[] = [
+  'triggers',
+  'communication',
+  'data-storage',
+  'productivity',
+  'crm-sales',
+  'logic-flow',
+  'data-transform',
+  'code',
+  'ai',
+];
 
-/** Per-type bucket overrides (the design's exact grouping). */
-const TYPE_BUCKET: Record<string, NodeBucket> = {
-  'webhook-trigger': 'trigger',
-  'cron-trigger': 'trigger',
-  'manual-trigger': 'trigger',
-  'http-request': 'action',
-  'send-email': 'action',
-  'slack-message': 'action',
-  delay: 'action',
-  'if-condition': 'logic',
-  'set-data': 'logic',
-  merge: 'logic',
+const TYPE_TO_PICKER_GROUP: Record<string, PickerGroup> = {
+  'webhook-trigger': 'triggers',
+  'cron-trigger': 'triggers',
+  'manual-trigger': 'triggers',
+  'email-trigger': 'triggers',
+  'form-trigger': 'triggers',
+  'error-trigger': 'triggers',
+  'file-watch-trigger': 'triggers',
+  'send-email': 'communication',
+  'slack-message': 'communication',
+  'gmail-send': 'communication',
+  'gmail-read': 'communication',
+  'discord-message': 'communication',
+  'microsoft-teams': 'communication',
+  'http-request': 'data-storage',
+  'postgres-query': 'data-storage',
+  'mysql-query': 'data-storage',
+  'mongodb-operation': 'data-storage',
+  'redis-get-set': 'data-storage',
+  'google-sheets-read': 'data-storage',
+  'google-sheets-write': 'data-storage',
+  'airtable-operation': 'data-storage',
+  'notion-page': 'productivity',
+  'notion-database': 'productivity',
+  'github-issue': 'productivity',
+  'github-pr': 'productivity',
+  'jira-issue': 'productivity',
+  'linear-issue': 'productivity',
+  'trello-card': 'productivity',
+  'asana-task': 'productivity',
+  'hubspot-contact': 'crm-sales',
+  'hubspot-deal': 'crm-sales',
+  'salesforce-record': 'crm-sales',
+  'pipedrive-deal': 'crm-sales',
+  'stripe-payment': 'crm-sales',
+  'shopify-order': 'crm-sales',
+  'if-condition': 'logic-flow',
+  merge: 'logic-flow',
+  switch: 'logic-flow',
+  'loop-over-items': 'logic-flow',
+  wait: 'logic-flow',
+  'stop-and-error': 'logic-flow',
+  'execute-workflow': 'logic-flow',
+  filter: 'logic-flow',
+  delay: 'logic-flow',
+  'set-data': 'data-transform',
+  'edit-fields': 'data-transform',
+  aggregate: 'data-transform',
+  'split-out': 'data-transform',
+  sort: 'data-transform',
+  'remove-duplicates': 'data-transform',
+  summarize: 'data-transform',
   'code-js': 'code',
+  'code-python': 'code',
   'ai-agent': 'ai',
+  'ai-transform': 'ai',
+  'openai-chat': 'ai',
+  'classify-text': 'ai',
+  'extract-data': 'ai',
+  'summarize-text': 'ai',
 };
 
-/** Fallback bucket for unknown node types, keyed by the backend category. */
-const CATEGORY_BUCKET: Record<NodeCategory, NodeBucket> = {
-  trigger: 'trigger',
-  action: 'action',
-  communication: 'action',
-  logic: 'logic',
-  transform: 'logic',
-  flow: 'logic',
-  data: 'logic',
+const CATEGORY_TO_PICKER_GROUP: Record<string, PickerGroup> = {
+  trigger: 'triggers',
+  action: 'data-storage',
+  communication: 'communication',
+  logic: 'logic-flow',
+  flow: 'logic-flow',
+  transform: 'data-transform',
+  data: 'data-storage',
   ai: 'ai',
 };
 
-export function bucketFor(type: string, category?: NodeCategory): NodeBucket {
-  return TYPE_BUCKET[type] ?? (category ? CATEGORY_BUCKET[category] : undefined) ?? 'action';
+export function pickerGroupFor(type: string, category?: NodeCategory): PickerGroup {
+  return TYPE_TO_PICKER_GROUP[type] ?? (category ? CATEGORY_TO_PICKER_GROUP[category] : undefined) ?? 'data-storage';
+}
+
+// ── Backward-compatible bucketStyle (used by NodeExecutionRow) ───────────────
+export interface BucketStyle {
+  label: string;
+  color: string;
+  iconColor: string;
+  iconBg: string;
 }
 
 export function bucketStyle(type: string, category?: NodeCategory): BucketStyle {
-  return BUCKET_STYLES[bucketFor(type, category)];
+  const cat = category ?? (type.endsWith('-trigger') ? 'trigger' : 'action');
+  const color = CATEGORY_COLORS[cat] ?? '#22C55E';
+  return {
+    label: String(cat),
+    color,
+    iconColor: color,
+    iconBg: `${color}24`,
+  };
 }
 
-// ── Lucide icon resolution (backend ships kebab-case icon names) ──────────────
+// ── Icon resolution ─────────────────────────────────────────────────────────
 const ICONS: Record<string, LucideIcon> = {
   webhook: Webhook,
   clock: Clock,
   play: Play,
   globe: Globe,
   mail: Mail,
+  'mail-open': MailOpen,
   'message-square': MessageSquare,
+  'message-circle': MessageCircle,
   timer: Timer,
   'git-branch': GitBranch,
   'git-merge': GitMerge,
+  'git-pull-request': GitPullRequest,
+  'git-fork': GitFork,
   pencil: Pencil,
+  'pen-tool': PenTool,
   code: Code2,
   sparkles: Sparkles,
   zap: Zap,
+  send: Send,
+  users: Users,
+  database: Database,
+  'hard-drive': HardDrive,
+  table: Table,
+  'layout-grid': LayoutGrid,
+  'file-text': FileText,
+  'file-search': FileSearch,
+  'circle-dot': CircleDot,
+  layers: Layers,
+  'check-circle': CheckCircle2,
+  'credit-card': CreditCard,
+  'shopping-bag': ShoppingBag,
+  cloud: Cloud,
+  filter: Filter,
+  'folder-search': FolderSearch,
+  'alert-triangle': AlertTriangle,
+  repeat: Repeat,
+  hourglass: Hourglass,
+  octagon: Octagon,
+  'play-circle': PlayCircle,
+  'arrow-up-down': ArrowUpDown,
+  calculator: Calculator,
+  terminal: Terminal,
+  wand: Wand2,
+  bot: Bot,
+  tag: Tag,
+  'align-left': AlignLeft,
 };
 
 export function iconFor(name?: string): LucideIcon {
   return (name && ICONS[name]) || Box;
 }
 
-/** Kebab icon name per known node type (so the canvas can render icons without the /nodes query). */
 const TYPE_ICON: Record<string, string> = {
   'webhook-trigger': 'webhook',
   'cron-trigger': 'clock',
   'manual-trigger': 'play',
+  'email-trigger': 'mail-open',
+  'form-trigger': 'file-text',
+  'error-trigger': 'alert-triangle',
+  'file-watch-trigger': 'folder-search',
   'http-request': 'globe',
   'send-email': 'mail',
   'slack-message': 'message-square',
+  'gmail-send': 'send',
+  'gmail-read': 'mail-open',
+  'discord-message': 'message-circle',
+  'microsoft-teams': 'users',
+  'postgres-query': 'database',
+  'mysql-query': 'database',
+  'mongodb-operation': 'database',
+  'redis-get-set': 'hard-drive',
+  'google-sheets-read': 'table',
+  'google-sheets-write': 'table',
+  'airtable-operation': 'layout-grid',
+  'notion-page': 'file-text',
+  'notion-database': 'database',
+  'github-issue': 'circle-dot',
+  'github-pr': 'git-pull-request',
+  'jira-issue': 'layers',
+  'linear-issue': 'layers',
+  'trello-card': 'layout-grid',
+  'asana-task': 'check-circle',
+  'hubspot-contact': 'users',
+  'hubspot-deal': 'credit-card',
+  'salesforce-record': 'cloud',
+  'pipedrive-deal': 'filter',
+  'stripe-payment': 'credit-card',
+  'shopify-order': 'shopping-bag',
   delay: 'timer',
   'if-condition': 'git-branch',
   'set-data': 'pencil',
   merge: 'git-merge',
+  switch: 'git-branch',
+  'loop-over-items': 'repeat',
+  wait: 'hourglass',
+  'stop-and-error': 'octagon',
+  'execute-workflow': 'zap',
+  filter: 'filter',
+  'edit-fields': 'pen-tool',
+  aggregate: 'calculator',
+  'split-out': 'git-fork',
+  sort: 'arrow-up-down',
+  'remove-duplicates': 'layers',
+  summarize: 'calculator',
   'code-js': 'code',
+  'code-python': 'terminal',
   'ai-agent': 'sparkles',
+  'ai-transform': 'wand',
+  'openai-chat': 'bot',
+  'classify-text': 'tag',
+  'extract-data': 'file-search',
+  'summarize-text': 'align-left',
 };
 
 export function iconForType(type: string): LucideIcon {
   return iconFor(TYPE_ICON[type]);
 }
 
-// ── Execution status styling (shared by badges, rows, canvas dots) ────────────
+// ── Execution status styling ────────────────────────────────────────────────
 export interface StatusStyle {
   label: string;
   color: string;
-  /** translucent background for pill badges */
   bg: string;
-  /** does the dot pulse (running) */
   pulse?: boolean;
 }
 

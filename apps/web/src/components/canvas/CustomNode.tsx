@@ -1,6 +1,7 @@
+import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { NodeCategory } from '@flowforge/types';
-import { bucketStyle, iconForType, statusStyle } from '../../lib/nodeMeta';
+import { CATEGORY_COLORS, iconForType } from '../../lib/nodeMeta';
 
 export interface CanvasNodeData {
   label?: string;
@@ -10,56 +11,123 @@ export interface CanvasNodeData {
   [key: string]: unknown;
 }
 
+const STATUS_COLORS: Record<string, string> = {
+  RUNNING: '#3B82F6',
+  SUCCESS: '#22C55E',
+  ERROR:   '#EF4444',
+};
+
 function pretty(type: string): string {
   return type.replace(/-/g, ' ');
 }
 
-/** Single workflow node card — colored left border per bucket, icon, label, live status dot. */
-export function CustomNode({ data, selected }: NodeProps) {
+function resolveCategory(type: string, category?: string): string {
+  if (category) return category;
+  if (type.endsWith('-trigger')) return 'trigger';
+  if (type.startsWith('ai-') || type.startsWith('openai-') || type.startsWith('classify-') || type.startsWith('extract-') || type.startsWith('summarize-')) return 'ai';
+  if (type.startsWith('code-')) return 'code';
+  return 'action';
+}
+
+const HANDLE_BASE: React.CSSProperties = {
+  width: 10,
+  height: 10,
+  background: '#13131F',
+  border: '2px solid #374151',
+  borderRadius: '50%',
+};
+
+export const CustomNode = memo(function CustomNode({ data, selected }: NodeProps) {
   const d = data as CanvasNodeData;
   const type = d.nodeType ?? '';
-  const bs = bucketStyle(type, d.category);
-  const ss = statusStyle(d.status);
+  const cat = resolveCategory(type, d.category);
+  const color = CATEGORY_COLORS[cat] ?? '#22C55E';
   const Icon = iconForType(type);
-  const handleStyle = {
-    width: 11,
-    height: 11,
-    background: '#0A0A0F',
-    border: `2px solid ${bs.color}`,
-  };
+  const status = d.status;
+  const statusColor = status ? (STATUS_COLORS[status] ?? '#475569') : '#475569';
+  const isRunning = status === 'RUNNING';
 
   return (
     <div
-      className="relative w-[162px] rounded-lg border bg-card px-3 py-2.5"
       style={{
-        borderColor: '#1E1E2E',
-        borderLeft: `3px solid ${bs.color}`,
+        width: 220,
+        minHeight: 80,
+        background: '#13131F',
+        border: selected ? '1px solid #6366f1' : '1px solid #1E1E2E',
+        borderLeft: `3px solid ${color}`,
+        borderRadius: 10,
         boxShadow: selected
-          ? `0 0 0 1.5px ${bs.color}, 0 0 22px ${bs.color}55`
-          : '0 4px 14px rgba(0,0,0,0.4)',
+          ? '0 0 0 2px #6366f130, 0 4px 24px rgba(99,102,241,0.3)'
+          : '0 4px 24px rgba(0,0,0,0.4)',
+        position: 'relative',
+        padding: '12px 14px',
+        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
       }}
     >
-      <Handle type="target" position={Position.Left} style={handleStyle} />
-      <div className="mb-1.5 flex items-center gap-2.5">
+      <Handle type="target" position={Position.Left} style={HANDLE_BASE} />
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         <span
-          className="flex h-6 w-6 items-center justify-center rounded-md"
-          style={{ background: bs.iconBg, color: bs.iconColor }}
+          style={{
+            width: 20,
+            height: 20,
+            borderRadius: '50%',
+            background: `${color}20`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color,
+          }}
         >
-          <Icon size={14} />
+          <Icon size={12} />
         </span>
         <span
-          className="truncate text-[11px] font-semibold uppercase tracking-[0.03em]"
-          style={{ color: bs.iconColor }}
+          style={{
+            fontSize: 11,
+            fontWeight: 600,
+            color: '#94A3B8',
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em',
+          }}
         >
-          {type ? pretty(type) : 'Node'}
+          {cat}
         </span>
-        <span
-          className={`ml-auto h-2 w-2 shrink-0 rounded-full ${ss.pulse ? 'animate-glowPulse' : ''}`}
-          style={{ background: ss.color, boxShadow: d.status ? `0 0 8px ${ss.color}` : undefined }}
-        />
       </div>
-      <div className="truncate text-[13px] font-medium text-fg">{d.label || pretty(type) || 'Untitled'}</div>
-      <Handle type="source" position={Position.Right} style={handleStyle} />
+
+      <div
+        style={{
+          fontSize: 14,
+          fontWeight: 500,
+          color: '#FFFFFF',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          paddingRight: 16,
+        }}
+      >
+        {d.label || pretty(type) || 'Untitled'}
+      </div>
+
+      <span
+        style={{
+          position: 'absolute',
+          bottom: 8,
+          right: 8,
+          width: 8,
+          height: 8,
+          borderRadius: '50%',
+          background: statusColor,
+          boxShadow: status ? `0 0 6px ${statusColor}` : undefined,
+          animation: isRunning ? 'glowPulse 2s ease-in-out infinite' : undefined,
+        }}
+      />
+
+      <Handle
+        type="source"
+        position={Position.Right}
+        className="custom-handle-source"
+        style={HANDLE_BASE}
+      />
     </div>
   );
-}
+});

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  addEdge,
+  addEdge as rfAddEdge,
   applyEdgeChanges,
   applyNodeChanges,
   ReactFlowProvider,
@@ -46,6 +46,7 @@ function Editor() {
   const setEdges = useCanvasStore((s) => s.setEdges);
   const setGraph = useCanvasStore((s) => s.setGraph);
   const removeNode = useCanvasStore((s) => s.removeNode);
+  const pushHistory = useCanvasStore((s) => s.pushHistory);
   const undo = useCanvasStore((s) => s.undo);
   const redo = useCanvasStore((s) => s.redo);
 
@@ -73,7 +74,6 @@ function Editor() {
 
   const loadedRef = useRef<string | null>(null);
 
-  // Load the workflow definition into the canvas once per workflow id.
   useEffect(() => {
     if (!workflow || loadedRef.current === workflow.id) return;
     loadedRef.current = workflow.id;
@@ -91,34 +91,36 @@ function Editor() {
       target: e.target,
       sourceHandle: e.sourceHandle ?? undefined,
       targetHandle: e.targetHandle ?? undefined,
-      type: 'smoothstep',
-      style: { stroke: '#6366F1', strokeWidth: 2 },
     }));
     setGraph(flowNodes, flowEdges);
   }, [workflow, setGraph]);
 
-  // Track overall execution status from the live feed (events without a nodeId are run-level).
   useEffect(() => {
     if (lastEvent && !lastEvent.nodeId) setRunStatus(lastEvent.status);
   }, [lastEvent]);
 
   const onNodesChange = useCallback(
-    (changes: NodeChange[]) => setNodes(applyNodeChanges(changes, useCanvasStore.getState().nodes)),
-    [setNodes],
+    (changes: NodeChange[]) => {
+      if (changes.some((c) => c.type === 'remove')) pushHistory();
+      setNodes(applyNodeChanges(changes, useCanvasStore.getState().nodes));
+    },
+    [setNodes, pushHistory],
   );
+
   const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) => setEdges(applyEdgeChanges(changes, useCanvasStore.getState().edges)),
-    [setEdges],
+    (changes: EdgeChange[]) => {
+      if (changes.some((c) => c.type === 'remove')) pushHistory();
+      setEdges(applyEdgeChanges(changes, useCanvasStore.getState().edges));
+    },
+    [setEdges, pushHistory],
   );
+
   const onConnect = useCallback(
-    (connection: Connection) =>
-      setEdges(
-        addEdge(
-          { ...connection, type: 'smoothstep', style: { stroke: '#6366F1', strokeWidth: 2 } },
-          useCanvasStore.getState().edges,
-        ),
-      ),
-    [setEdges],
+    (connection: Connection) => {
+      pushHistory();
+      setEdges(rfAddEdge(connection, useCanvasStore.getState().edges));
+    },
+    [setEdges, pushHistory],
   );
 
   const buildDefinition = useCallback((): WorkflowDefinition => {
@@ -188,7 +190,6 @@ function Editor() {
     [id, updateWorkflow],
   );
 
-  // Keyboard shortcuts: Ctrl+S save · Delete remove · Ctrl+Z undo · Ctrl+Y / Ctrl+Shift+Z redo.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
@@ -213,7 +214,6 @@ function Editor() {
     return () => window.removeEventListener('keydown', onKey);
   }, [handleSave, undo, redo, removeNode, selectedId]);
 
-  // Merge live status onto nodes for coloring.
   const nodesWithStatus: Node[] = nodes.map((n) => ({
     ...n,
     data: { ...n.data, status: nodeStatuses[n.id] },
@@ -223,7 +223,6 @@ function Editor() {
 
   return (
     <>
-      {/* Desktop-only canvas */}
       <div className="hidden h-screen flex-col bg-ink lg:flex">
         <TopBar
           name={workflow?.name ?? 'Workflow'}
@@ -265,7 +264,6 @@ function Editor() {
         </div>
       </div>
 
-      {/* Mobile fallback */}
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-ink px-8 text-center lg:hidden">
         <Monitor size={32} className="text-faint" />
         <div className="text-base font-semibold">The canvas editor needs a bigger screen</div>

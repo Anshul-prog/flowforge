@@ -1,0 +1,206 @@
+import type { NodeDefinition } from '@flowforge/types';
+
+const comingSoon = async () => ({
+  main: [{ json: { status: 'coming_soon', message: 'Full integration coming soon. Node placed successfully.' } }],
+});
+
+export const hubspotContact: NodeDefinition = {
+  type: 'hubspot-contact',
+  displayName: 'HubSpot Contact',
+  description: 'Creates or updates HubSpot contacts.',
+  icon: 'users',
+  color: '#FF7A59',
+  category: 'action',
+  credentials: ['apiKey'],
+  inputs: [{ id: 'main', label: 'Main' }],
+  outputs: [{ id: 'main', label: 'Main' }],
+  properties: [
+    {
+      name: 'operation',
+      displayName: 'Operation',
+      type: 'select',
+      required: true,
+      default: 'create',
+      options: [
+        { label: 'Create Contact', value: 'create' },
+        { label: 'Update Contact', value: 'update' },
+        { label: 'Get Contact', value: 'get' },
+        { label: 'Search Contacts', value: 'search' },
+        { label: 'Delete Contact', value: 'delete' },
+      ],
+    },
+    { name: 'contactId', displayName: 'Contact ID', type: 'string', required: false },
+    { name: 'email', displayName: 'Email', type: 'string', required: false },
+    { name: 'firstName', displayName: 'First Name', type: 'string', required: false },
+    { name: 'lastName', displayName: 'Last Name', type: 'string', required: false },
+    { name: 'phone', displayName: 'Phone', type: 'string', required: false },
+    { name: 'company', displayName: 'Company', type: 'string', required: false },
+  ],
+  execute: comingSoon,
+};
+
+export const hubspotDeal: NodeDefinition = {
+  type: 'hubspot-deal',
+  displayName: 'HubSpot Deal',
+  description: 'Creates or updates HubSpot deals.',
+  icon: 'credit-card',
+  color: '#FF7A59',
+  category: 'action',
+  credentials: ['apiKey'],
+  inputs: [{ id: 'main', label: 'Main' }],
+  outputs: [{ id: 'main', label: 'Main' }],
+  properties: [
+    {
+      name: 'operation',
+      displayName: 'Operation',
+      type: 'select',
+      required: true,
+      default: 'create',
+      options: [
+        { label: 'Create Deal', value: 'create' },
+        { label: 'Update Deal', value: 'update' },
+        { label: 'Get Deal', value: 'get' },
+        { label: 'Delete Deal', value: 'delete' },
+      ],
+    },
+    { name: 'dealId', displayName: 'Deal ID', type: 'string', required: false },
+    { name: 'dealName', displayName: 'Deal Name', type: 'string', required: false },
+    { name: 'amount', displayName: 'Amount', type: 'number', required: false },
+    { name: 'stage', displayName: 'Stage', type: 'string', required: false },
+    { name: 'pipeline', displayName: 'Pipeline', type: 'string', required: false },
+  ],
+  execute: comingSoon,
+};
+
+export const salesforceRecord: NodeDefinition = {
+  type: 'salesforce-record',
+  displayName: 'Salesforce',
+  description: 'CRUD operations on Salesforce records.',
+  icon: 'cloud',
+  color: '#00A1E0',
+  category: 'action',
+  credentials: ['oauth2'],
+  inputs: [{ id: 'main', label: 'Main' }],
+  outputs: [{ id: 'main', label: 'Main' }],
+  properties: [
+    {
+      name: 'operation',
+      displayName: 'Operation',
+      type: 'select',
+      required: true,
+      default: 'query',
+      options: [
+        { label: 'Query (SOQL)', value: 'query' },
+        { label: 'Create Record', value: 'create' },
+        { label: 'Update Record', value: 'update' },
+        { label: 'Delete Record', value: 'delete' },
+        { label: 'Get Record', value: 'get' },
+      ],
+    },
+    { name: 'objectType', displayName: 'Object Type', type: 'string', required: false, placeholder: 'Account, Contact, Lead...' },
+    { name: 'recordId', displayName: 'Record ID', type: 'string', required: false },
+    { name: 'soql', displayName: 'SOQL Query', type: 'code', required: false },
+    { name: 'fields', displayName: 'Fields (JSON)', type: 'json', required: false },
+  ],
+  execute: comingSoon,
+};
+
+export const pipedriveDeal: NodeDefinition = {
+  type: 'pipedrive-deal',
+  displayName: 'Pipedrive Deal',
+  description: 'Manages Pipedrive deals.',
+  icon: 'filter',
+  color: '#017737',
+  category: 'action',
+  credentials: ['apiKey'],
+  inputs: [{ id: 'main', label: 'Main' }],
+  outputs: [{ id: 'main', label: 'Main' }],
+  properties: [
+    {
+      name: 'operation',
+      displayName: 'Operation',
+      type: 'select',
+      required: true,
+      default: 'create',
+      options: [
+        { label: 'Create Deal', value: 'create' },
+        { label: 'Update Deal', value: 'update' },
+        { label: 'Get Deal', value: 'get' },
+        { label: 'List Deals', value: 'list' },
+        { label: 'Delete Deal', value: 'delete' },
+      ],
+    },
+    { name: 'dealId', displayName: 'Deal ID', type: 'number', required: false },
+    { name: 'title', displayName: 'Deal Title', type: 'string', required: false },
+    { name: 'value', displayName: 'Value', type: 'number', required: false },
+    { name: 'currency', displayName: 'Currency', type: 'string', required: false, default: 'USD' },
+    { name: 'stageId', displayName: 'Stage ID', type: 'number', required: false },
+  ],
+  execute: comingSoon,
+};
+
+export const stripePayment: NodeDefinition = {
+  type: 'stripe-payment',
+  displayName: 'Stripe',
+  description: 'Creates charges and retrieves customer info.',
+  icon: 'credit-card',
+  color: '#635BFF',
+  category: 'action',
+  credentials: ['apiKey'],
+  inputs: [{ id: 'main', label: 'Main' }],
+  outputs: [{ id: 'main', label: 'Main' }],
+  properties: [
+    {
+      name: 'operation',
+      displayName: 'Operation',
+      type: 'select',
+      required: true,
+      default: 'createCharge',
+      options: [
+        { label: 'Create Charge', value: 'createCharge' },
+        { label: 'Create Payment Intent', value: 'createPaymentIntent' },
+        { label: 'Get Customer', value: 'getCustomer' },
+        { label: 'List Charges', value: 'listCharges' },
+        { label: 'Create Customer', value: 'createCustomer' },
+      ],
+    },
+    { name: 'amount', displayName: 'Amount (cents)', type: 'number', required: false },
+    { name: 'currency', displayName: 'Currency', type: 'string', required: false, default: 'usd' },
+    { name: 'customerId', displayName: 'Customer ID', type: 'string', required: false },
+    { name: 'email', displayName: 'Customer Email', type: 'string', required: false },
+    { name: 'description', displayName: 'Description', type: 'string', required: false },
+  ],
+  execute: comingSoon,
+};
+
+export const shopifyOrder: NodeDefinition = {
+  type: 'shopify-order',
+  displayName: 'Shopify Order',
+  description: 'Reads and updates Shopify orders.',
+  icon: 'shopping-bag',
+  color: '#96BF48',
+  category: 'action',
+  credentials: ['apiKey'],
+  inputs: [{ id: 'main', label: 'Main' }],
+  outputs: [{ id: 'main', label: 'Main' }],
+  properties: [
+    { name: 'shopDomain', displayName: 'Shop Domain', type: 'string', required: true, placeholder: 'mystore.myshopify.com' },
+    {
+      name: 'operation',
+      displayName: 'Operation',
+      type: 'select',
+      required: true,
+      default: 'list',
+      options: [
+        { label: 'List Orders', value: 'list' },
+        { label: 'Get Order', value: 'get' },
+        { label: 'Update Order', value: 'update' },
+        { label: 'Cancel Order', value: 'cancel' },
+      ],
+    },
+    { name: 'orderId', displayName: 'Order ID', type: 'string', required: false },
+    { name: 'status', displayName: 'Status Filter', type: 'string', required: false, default: 'any' },
+    { name: 'limit', displayName: 'Limit', type: 'number', required: false, default: 50 },
+  ],
+  execute: comingSoon,
+};

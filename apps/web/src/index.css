@@ -64,3 +64,10 @@
   border: 1px solid #1e1e2e;
   border-radius: 6px;
 }
+.react-flow__handle.custom-handle-source:hover {
+  box-shadow: 0 0 8px #6366f1, 0 0 16px #6366f160 !important;
+  border-color: #6366f1 !important;
+}
+.react-flow__background {
+  background: transparent !important;
+}
