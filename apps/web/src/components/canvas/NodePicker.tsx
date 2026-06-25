@@ -11,8 +11,11 @@ import { Skeleton } from '../ui/Skeleton';
 const IMPLEMENTED = new Set([
   'webhook-trigger', 'cron-trigger', 'manual-trigger',
   'http-request', 'send-email', 'slack-message',
-  'if-condition', 'set-data', 'merge', 'delay',
-  'code-js', 'ai-agent',
+  'if-condition', 'switch', 'set-data', 'edit-fields', 'merge', 'filter',
+  'sort', 'remove-duplicates', 'aggregate', 'split-out', 'summarize',
+  'loop-over-items', 'split-in-batches', 'stop-and-error', 'delay',
+  'code-js', 'ai-agent', 'openai-chat', 'ai-transform',
+  'classify-text', 'extract-data', 'summarize-text',
 ]);
 
 function rid(): string {

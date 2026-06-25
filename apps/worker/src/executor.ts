@@ -1,5 +1,5 @@
 import { decryptJson, Prisma, prisma } from '@flowforge/db';
-import { delayMsFromConfig, getNode } from '@flowforge/node-sdk';
+import { buildExpressionContext, delayMsFromConfig, getNode, resolveNodeProperties } from '@flowforge/node-sdk';
 import type {
   ExecutionUpdateEvent,
   FlowEdge,
@@ -184,10 +184,19 @@ export async function executeWorkflow(params: ExecuteParams): Promise<ExecuteRes
 
     try {
       const credentials = await loadCredentials(node);
-      const config = (node.data.config as Record<string, unknown> | undefined) ?? {};
+      const rawConfig = (node.data.config as Record<string, unknown> | undefined) ?? {};
+      // Resolve {{ }} expressions against the live execution context before the
+      // node runs. $json is the first incoming item; $node reaches any named
+      // upstream node's output.
+      const exprContext = buildExpressionContext({
+        items: nodeInput,
+        nodeOutputs: collectNodeOutputs(),
+        env: process.env,
+      });
+      const config = resolveNodeProperties(rawConfig, exprContext);
       const timeoutMs = clampTimeout(Number(config.timeoutMs ?? DEFAULT_NODE_TIMEOUT_MS));
       const output = await runWithTimeout(
-        (signal) => nodeDef.execute(buildContext(node, nodeInput, credentials, signal)),
+        (signal) => nodeDef.execute(buildContext(node, nodeInput, config, credentials, signal)),
         timeoutMs,
       );
       outputs.set(id, output);
@@ -203,9 +212,22 @@ export async function executeWorkflow(params: ExecuteParams): Promise<ExecuteRes
     }
   }
 
+  /** Outputs of already-completed nodes, keyed by node name *and* id, for `$node` lookups. */
+  function collectNodeOutputs(): Record<string, NodeDataItem[]> {
+    const map: Record<string, NodeDataItem[]> = {};
+    for (const [nid, out] of outputs) {
+      const items = out.main ?? [];
+      map[nid] = items;
+      const name = nodeById.get(nid)?.data.label as string | undefined;
+      if (name) map[name] = items;
+    }
+    return map;
+  }
+
   function buildContext(
     node: FlowNode,
     input: NodeDataItem[],
+    config: Record<string, unknown>,
     credentials: Record<string, unknown> | undefined,
     signal: AbortSignal,
   ): NodeExecutionContext {
@@ -213,7 +235,7 @@ export async function executeWorkflow(params: ExecuteParams): Promise<ExecuteRes
       nodeId: node.id,
       nodeName: (node.data.label as string | undefined) ?? node.type,
       nodeType: node.type,
-      config: (node.data.config as Record<string, unknown> | undefined) ?? {},
+      config,
       input,
       credentials,
       workflowId,

@@ -5,13 +5,30 @@ import { useNodeDefinition } from '../../hooks/useNodes';
 import { useCredentials } from '../../hooks/useCredentials';
 import { Switch } from '../ui/Switch';
 import { Skeleton } from '../ui/Skeleton';
+import { ExpressionInput, type ExprVar } from './ExpressionInput';
 import type { CanvasNodeData } from './CustomNode';
 
 const fieldClass =
   'w-full rounded border border-line bg-ink px-2.5 py-2 text-[13px] text-fg outline-none focus:border-brand';
 
+export interface ExprHelpers {
+  variables: ExprVar[];
+  /** This node's input (first item) from the last run, for previews. */
+  sample?: Record<string, unknown> | null;
+  /** Upstream node name -> first output item, for $node previews. */
+  nodeSamples?: Record<string, Record<string, unknown>>;
+}
+
 /** Right panel: renders a form from the selected node's property schema and writes edits to the store. */
-export function NodeConfigSidebar({ nodeId, onClose }: { nodeId: string; onClose: () => void }) {
+export function NodeConfigSidebar({
+  nodeId,
+  onClose,
+  expr,
+}: {
+  nodeId: string;
+  onClose: () => void;
+  expr?: ExprHelpers;
+}) {
   const node = useCanvasStore((s) => s.nodes.find((n) => n.id === nodeId));
   const updateNodeData = useCanvasStore((s) => s.updateNodeData);
   const data = (node?.data ?? {}) as CanvasNodeData;
@@ -58,6 +75,7 @@ export function NodeConfigSidebar({ nodeId, onClose }: { nodeId: string; onClose
                 prop={prop}
                 value={config[prop.name] ?? prop.default}
                 onChange={(v) => setConfig(prop.name, v)}
+                expr={expr}
               />
             ))}
 
@@ -93,10 +111,12 @@ function PropertyField({
   prop,
   value,
   onChange,
+  expr,
 }: {
   prop: NodeProperty;
   value: unknown;
   onChange: (value: unknown) => void;
+  expr?: ExprHelpers;
 }) {
   const label = (
     <label className="mb-1.5 block text-xs font-medium text-muted">
@@ -150,15 +170,34 @@ function PropertyField({
     );
   }
 
+  if (prop.type === 'number') {
+    return (
+      <div className="mb-4">
+        {label}
+        <input
+          type="number"
+          value={value == null ? '' : String(value)}
+          onChange={(e) => onChange(Number(e.target.value))}
+          placeholder={prop.placeholder}
+          className={fieldClass}
+        />
+        {prop.description && <p className="mt-1.5 text-[11px] text-faint">{prop.description}</p>}
+      </div>
+    );
+  }
+
+  // string + expression fields accept dynamic {{ }} expressions.
   return (
     <div className="mb-4">
       {label}
-      <input
-        type={prop.type === 'number' ? 'number' : 'text'}
-        value={value == null ? '' : String(value)}
-        onChange={(e) => onChange(prop.type === 'number' ? Number(e.target.value) : e.target.value)}
+      <ExpressionInput
+        value={typeof value === 'string' ? value : value == null ? '' : String(value)}
+        onChange={(v) => onChange(v)}
         placeholder={prop.placeholder}
-        className={fieldClass}
+        multiline={prop.type === 'expression'}
+        variables={expr?.variables ?? []}
+        sample={expr?.sample}
+        nodeSamples={expr?.nodeSamples}
       />
       {prop.description && <p className="mt-1.5 text-[11px] text-faint">{prop.description}</p>}
     </div>

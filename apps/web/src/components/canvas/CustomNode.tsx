@@ -47,18 +47,39 @@ export const CustomNode = memo(function CustomNode({ data, selected }: NodeProps
   const statusColor = status ? (STATUS_COLORS[status] ?? '#475569') : '#475569';
   const isRunning = status === 'RUNNING';
 
+  // Live execution status drives the node's border + ring; idle nodes show the
+  // category accent and (when selected) the indigo focus ring.
+  const borderColor =
+    status === 'ERROR'
+      ? '#EF4444'
+      : status === 'SUCCESS'
+        ? '#22C55E'
+        : status === 'RUNNING'
+          ? '#3B82F6'
+          : selected
+            ? '#6366f1'
+            : '#1E1E2E';
+  const boxShadow =
+    status === 'ERROR'
+      ? '0 0 0 2px rgba(239,68,68,0.3), 0 4px 24px rgba(0,0,0,0.4)'
+      : status === 'SUCCESS'
+        ? '0 0 0 2px rgba(34,197,94,0.25), 0 4px 24px rgba(0,0,0,0.4)'
+        : selected
+          ? '0 0 0 2px #6366f130, 0 4px 24px rgba(99,102,241,0.3)'
+          : '0 4px 24px rgba(0,0,0,0.4)';
+
   return (
     <div
+      className={isRunning ? 'ff-node-running' : undefined}
       style={{
         width: 220,
         minHeight: 80,
         background: '#13131F',
-        border: selected ? '1px solid #6366f1' : '1px solid #1E1E2E',
+        border: `1px solid ${borderColor}`,
         borderLeft: `3px solid ${color}`,
         borderRadius: 10,
-        boxShadow: selected
-          ? '0 0 0 2px #6366f130, 0 4px 24px rgba(99,102,241,0.3)'
-          : '0 4px 24px rgba(0,0,0,0.4)',
+        // While running, the ff-node-running keyframes own box-shadow.
+        boxShadow: isRunning ? undefined : boxShadow,
         position: 'relative',
         padding: '12px 14px',
         transition: 'box-shadow 0.2s ease, border-color 0.2s ease',

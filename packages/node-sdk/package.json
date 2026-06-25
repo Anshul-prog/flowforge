@@ -14,7 +14,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "echo \"(node-sdk) eslint configured in a later step\"",
-    "test": "echo \"(node-sdk) no unit tests yet\"",
+    "test": "jest",
     "clean": "rimraf dist .turbo"
   },
   "dependencies": {
@@ -23,7 +23,10 @@
     "openai": "^4.56.0"
   },
   "devDependencies": {
+    "@jest/globals": "^29.7.0",
+    "jest": "^29.7.0",
     "rimraf": "^5.0.7",
+    "ts-jest": "^29.1.5",
     "typescript": "5.4.5"
   }
 }

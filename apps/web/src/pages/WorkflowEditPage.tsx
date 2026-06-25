@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -14,16 +14,19 @@ import {
 } from '@xyflow/react';
 import { Monitor } from 'lucide-react';
 import type { WorkflowDefinition } from '@flowforge/types';
-import { api } from '../lib/api';
+import { api, type NodeRun } from '../lib/api';
 import { timeAgo } from '../lib/format';
 import { useCanvasStore } from '../stores/canvasStore';
 import { useSocket } from '../hooks/useSocket';
 import { useExecution } from '../hooks/useExecution';
+import { useExecutionDetail } from '../hooks/useExecutions';
 import { useWorkflow, useSaveVersion, useExecuteWorkflow, useActivateWorkflow, useUpdateWorkflow } from '../hooks/useWorkflows';
 import { TopBar } from '../components/layout/TopBar';
 import { NodePicker } from '../components/canvas/NodePicker';
 import { FlowCanvas } from '../components/canvas/FlowCanvas';
-import { NodeConfigSidebar } from '../components/canvas/NodeConfigSidebar';
+import { NodeConfigSidebar, type ExprHelpers } from '../components/canvas/NodeConfigSidebar';
+import type { ExprVar } from '../components/canvas/ExpressionInput';
+import type { InspectorItem, NodeRunView } from '../components/canvas/NodeDataInspector';
 import { AIBuilderDrawer } from '../components/canvas/AIBuilderDrawer';
 import { ExecutionLogDrawer } from '../components/canvas/ExecutionLogDrawer';
 import { toast } from '../components/ui/toast';
@@ -34,6 +37,22 @@ function isEditableTarget(): boolean {
   if (!el) return false;
   const tag = el.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || (el as HTMLElement).isContentEditable;
+}
+
+/** Coerces a stored NodeExecution input (NodeDataItem[]) or output (NodeOutput) into inspector items. */
+function asItems(value: unknown): InspectorItem[] {
+  const pick = (x: unknown): Record<string, unknown> =>
+    x && typeof x === 'object' && 'json' in x
+      ? ((x as { json: Record<string, unknown> }).json ?? {})
+      : x && typeof x === 'object'
+        ? (x as Record<string, unknown>)
+        : { value: x };
+  if (Array.isArray(value)) return value.map((x) => ({ json: pick(x) }));
+  if (value && typeof value === 'object') {
+    const main = (value as { main?: unknown }).main;
+    if (Array.isArray(main)) return main.map((x) => ({ json: pick(x) }));
+  }
+  return [];
 }
 
 function Editor() {
@@ -71,6 +90,77 @@ function Editor() {
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [runStatus, setRunStatus] = useState('PENDING');
   const [executionId, setExecutionId] = useState<string | undefined>();
+
+  // Full execution data (per-node input/output) — populates the inline inspector
+  // and expression previews. Auto-refreshes while the run is in flight.
+  const execDetail = useExecutionDetail(executionId);
+  const nodeRunsById = useMemo(() => {
+    const map: Record<string, NodeRun> = {};
+    for (const r of execDetail.data?.nodeRuns ?? []) map[r.nodeId] = r;
+    return map;
+  }, [execDetail.data]);
+
+  // The data inspector for the currently-selected node (only after a run).
+  const inspectorRun: NodeRunView | null = useMemo(() => {
+    if (!selectedId) return null;
+    const r = nodeRunsById[selectedId];
+    if (!r) return null;
+    return {
+      nodeName: r.nodeName || r.nodeType,
+      nodeType: r.nodeType,
+      status: nodeStatuses[selectedId] ?? r.status,
+      durationMs: r.durationMs,
+      input: asItems(r.inputData),
+      output: asItems(r.outputData),
+    };
+  }, [selectedId, nodeRunsById, nodeStatuses]);
+
+  // Expression autocomplete + preview helpers for the config sidebar.
+  const exprHelpers: ExprHelpers = useMemo(() => {
+    const labelOf = (id: string): string => {
+      const n = nodes.find((nn) => nn.id === id);
+      const d = (n?.data ?? {}) as CanvasNodeData;
+      return (d.label as string) || (d.nodeType as string) || id;
+    };
+    // All upstream ancestors (backward BFS over edges).
+    const ancestors: string[] = [];
+    if (selectedId) {
+      const seen = new Set<string>();
+      const stack = edges.filter((e) => e.target === selectedId).map((e) => e.source);
+      while (stack.length) {
+        const cur = stack.pop() as string;
+        if (seen.has(cur)) continue;
+        seen.add(cur);
+        ancestors.push(cur);
+        for (const e of edges) if (e.target === cur) stack.push(e.source);
+      }
+    }
+    const sample = selectedId ? (asItems(nodeRunsById[selectedId]?.inputData)[0]?.json ?? null) : null;
+    const nodeSamples: Record<string, Record<string, unknown>> = {};
+    for (const aid of ancestors) {
+      const out = asItems(nodeRunsById[aid]?.outputData)[0]?.json;
+      if (out) nodeSamples[labelOf(aid)] = out;
+    }
+    const variables: ExprVar[] = [];
+    if (sample && Object.keys(sample).length) {
+      for (const k of Object.keys(sample)) {
+        variables.push({ label: `$json.${k}`, insert: `$json.${k}`, group: 'Current item' });
+      }
+    } else {
+      variables.push({ label: '$json', insert: '$json', group: 'Current item' });
+    }
+    for (const aid of ancestors) {
+      const name = labelOf(aid);
+      variables.push({
+        label: `$node["${name}"].json`,
+        insert: `$node[${JSON.stringify(name)}].json`,
+        group: name,
+      });
+    }
+    variables.push({ label: '$now', insert: '$now', group: 'Context', hint: 'ISO timestamp' });
+    variables.push({ label: '$today', insert: '$today', group: 'Context', hint: 'YYYY-MM-DD' });
+    return { variables, sample, nodeSamples };
+  }, [selectedId, edges, nodes, nodeRunsById]);
 
   const loadedRef = useRef<string | null>(null);
 
@@ -216,7 +306,7 @@ function Editor() {
 
   const nodesWithStatus: Node[] = nodes.map((n) => ({
     ...n,
-    data: { ...n.data, status: nodeStatuses[n.id] },
+    data: { ...n.data, status: nodeStatuses[n.id] ?? nodeRunsById[n.id]?.status },
   }));
 
   const savedLabel = savedAt ? `Saved ${timeAgo(savedAt)}` : 'Draft — unsaved';
@@ -249,8 +339,12 @@ function Editor() {
             onConnect={onConnect}
             onNodeClick={(nodeId) => setSelectedId(nodeId)}
             onPaneClick={() => setSelectedId(null)}
+            inspectorNodeId={selectedId}
+            inspectorRun={inspectorRun}
           />
-          {selectedId && <NodeConfigSidebar nodeId={selectedId} onClose={() => setSelectedId(null)} />}
+          {selectedId && (
+            <NodeConfigSidebar nodeId={selectedId} onClose={() => setSelectedId(null)} expr={exprHelpers} />
+          )}
           {logOpen && (
             <ExecutionLogDrawer
               status={runStatus}

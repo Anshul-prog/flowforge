@@ -56,10 +56,17 @@ export const switchNode: NodeDefinition = {
   },
 };
 
+/**
+ * In FlowForge's array data model every downstream node already executes over
+ * *all* incoming items, so "loop over items" is the implicit default. This node
+ * makes that boundary explicit: it forwards its items on the `loop` output (run
+ * once per item by downstream nodes) and again on `done` for post-loop steps.
+ * (True sub-graph re-execution per item would require executor cycle support.)
+ */
 export const loopOverItems: NodeDefinition = {
   type: 'loop-over-items',
   displayName: 'Loop Over Items',
-  description: 'Iterates over an array, running downstream nodes for each item.',
+  description: 'Forwards each incoming item to downstream nodes, then signals completion.',
   icon: 'repeat',
   color: '#F59E0B',
   category: 'flow',
@@ -68,10 +75,38 @@ export const loopOverItems: NodeDefinition = {
     { id: 'loop', label: 'Loop' },
     { id: 'done', label: 'Done' },
   ],
+  properties: [],
+  execute: async (ctx) => {
+    const items = ctx.input.length ? ctx.input : [{ json: {} }];
+    return { main: items, loop: items, done: items };
+  },
+};
+
+/**
+ * Splits incoming items into batches of `batchSize`, tagging each item with its
+ * batch index so downstream IF/Filter nodes can process one batch at a time
+ * (useful for respecting third-party rate limits).
+ */
+export const splitInBatches: NodeDefinition = {
+  type: 'split-in-batches',
+  displayName: 'Split In Batches',
+  description: 'Groups items into batches of N, tagging each with its batch index.',
+  icon: 'layers',
+  color: '#F59E0B',
+  category: 'flow',
+  inputs: [{ id: 'main', label: 'Main' }],
+  outputs: [{ id: 'main', label: 'Main' }],
   properties: [
-    { name: 'batchSize', displayName: 'Batch Size', type: 'number', required: false, default: 1 },
+    { name: 'batchSize', displayName: 'Batch Size', type: 'number', required: true, default: 10 },
   ],
-  execute: comingSoon,
+  execute: async (ctx) => {
+    const size = Math.max(1, Math.floor(Number(ctx.config.batchSize ?? 10)));
+    const out = ctx.input.map((item, i) => ({
+      json: { ...item.json, $batchIndex: Math.floor(i / size), $batchSize: size },
+      ...(item.binary ? { binary: item.binary } : {}),
+    }));
+    return { main: out };
+  },
 };
 
 export const waitNode: NodeDefinition = {

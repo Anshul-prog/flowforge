@@ -71,3 +71,34 @@
 .react-flow__background {
   background: transparent !important;
 }
+
+/* Live "running" node — pulsing blue ring */
+@keyframes ffNodePulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.55), 0 4px 24px rgba(0, 0, 0, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(59, 130, 246, 0.18), 0 4px 24px rgba(0, 0, 0, 0.4);
+  }
+}
+.ff-node-running {
+  animation: ffNodePulse 1.4s ease-in-out infinite;
+}
+
+/* JSON syntax tokens (NodeDataInspector) */
+.ff-json .ff-key {
+  color: #93c5fd;
+}
+.ff-json .ff-str {
+  color: #86efac;
+}
+.ff-json .ff-num {
+  color: #fbbf24;
+}
+.ff-json .ff-bool {
+  color: #c4b5fd;
+}
+.ff-json .ff-null {
+  color: #64748b;
+}

@@ -14,6 +14,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { CustomNode } from './CustomNode';
 import { CustomEdge } from './CustomEdge';
+import { NodeDataInspector, type NodeRunView } from './NodeDataInspector';
 import { useCanvasStore } from '../../stores/canvasStore';
 import { NODE_DND_MIME, type NodeDragPayload } from './dnd';
 
@@ -28,6 +29,9 @@ interface FlowCanvasProps {
   onConnect: (connection: Connection) => void;
   onNodeClick: (id: string) => void;
   onPaneClick: () => void;
+  /** When set, an inline data inspector is attached below this node. */
+  inspectorNodeId?: string | null;
+  inspectorRun?: NodeRunView | null;
 }
 
 function rid(): string {
@@ -42,6 +46,8 @@ export function FlowCanvas({
   onConnect,
   onNodeClick,
   onPaneClick,
+  inspectorNodeId,
+  inspectorRun,
 }: FlowCanvasProps) {
   const addNode = useCanvasStore((s) => s.addNode);
   const { screenToFlowPosition } = useReactFlow();
@@ -108,6 +114,9 @@ export function FlowCanvas({
       >
         <Controls />
         <MiniMap nodeColor={() => '#6366F1'} maskColor="rgba(10,10,15,0.7)" pannable zoomable />
+        {inspectorNodeId && inspectorRun && (
+          <NodeDataInspector nodeId={inspectorNodeId} run={inspectorRun} />
+        )}
       </ReactFlow>
     </div>
   );

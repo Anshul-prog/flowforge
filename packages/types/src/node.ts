@@ -74,6 +74,13 @@ export interface NodeDataItem {
   binary?: Record<string, unknown>;
 }
 
+/**
+ * n8n-style item: data between nodes is always an array of these. A node that
+ * emits N items hands all N to the next node as its input array. Alias of
+ * {@link NodeDataItem} — use whichever name reads better at the call site.
+ */
+export type WorkflowItem = NodeDataItem;
+
 /** Output of a node execution, keyed by output port id ("main", "true", ...). */
 export interface NodeOutput {
   main: NodeDataItem[];
