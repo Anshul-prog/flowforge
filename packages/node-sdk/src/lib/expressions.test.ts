@@ -9,7 +9,8 @@ const ctx = buildExpressionContext({
   nodeOutputs: {
     'HTTP Request': [{ json: { status: 200 } }, { json: { status: 201 } }],
   },
-  env: { API_BASE: 'https://api.test' },
+  // Only FLOWFORGE_PUBLIC_-prefixed vars are exposed; secrets are filtered out.
+  env: { FLOWFORGE_PUBLIC_API_BASE: 'https://api.test', OPENAI_API_KEY: 'sk-secret' },
 });
 
 describe('evaluateExpression', () => {
@@ -38,7 +39,7 @@ describe('evaluateExpression', () => {
   it('resolveNodeProperties walks nested objects and arrays', () => {
     const resolved = resolveNodeProperties(
       {
-        url: '{{ $env.API_BASE }}/users',
+        url: '{{ $env.FLOWFORGE_PUBLIC_API_BASE }}/users',
         body: { greeting: 'Hello {{ $json.name }}', count: '{{ $json.items.length }}' },
         tags: ['{{ $json.email }}', 'static'],
         keep: 42,
@@ -51,5 +52,10 @@ describe('evaluateExpression', () => {
       tags: ['a@example.com', 'static'],
       keep: 42,
     });
+  });
+
+  it('does not expose non-public (secret) env vars', () => {
+    expect(ctx.$env.FLOWFORGE_PUBLIC_API_BASE).toBe('https://api.test');
+    expect(ctx.$env.OPENAI_API_KEY).toBeUndefined();
   });
 });

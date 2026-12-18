@@ -136,9 +136,12 @@ export function buildExpressionContext(params: {
     $node[name] = { json: data[0] ?? {}, data };
   }
 
+  // SECURITY: only expose env vars explicitly marked public. Infrastructure
+  // secrets (OPENAI_API_KEY, DATABASE_URL, ENCRYPTION_KEY, JWT_SECRET,
+  // REDIS_URL, …) must never be reachable from a workflow expression.
   const cleanEnv: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) {
-    if (typeof v === 'string') cleanEnv[k] = v;
+    if (k.startsWith('FLOWFORGE_PUBLIC_') && typeof v === 'string') cleanEnv[k] = v;
   }
 
   const now = new Date();
